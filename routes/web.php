@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CashierController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
@@ -37,16 +38,19 @@ Route::middleware(['auth', 'role:kasir'])
     ->group(function () {
         Route::get('/pos', [PosController::class, 'index'])->name('index');
         Route::post('/checkout', [PosController::class, 'checkout'])->name('checkout');
+        Route::patch('/transactions/{transaction}/pay', [PosController::class, 'payRemaining'])->name('transactions.pay');
         Route::delete('/transactions/{transaction}', [PosController::class, 'destroyTransaction'])->name('transactions.destroy');
     });
 
-// Admin Routes (Financial Dashboard, Excel Export, Product CRUD, Customer/Member CRUD)
+// Admin Routes (Financial Dashboard, Excel Export, Product CRUD, Customer/Member CRUD, Cashier CRUD)
 Route::middleware(['auth', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
         Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
+        Route::get('/receivables', [AdminController::class, 'receivables'])->name('receivables.index');
         Route::get('/reports/export', [AdminController::class, 'exportExcel'])->name('reports.export');
+        Route::patch('/transactions/{transaction}/pay', [AdminController::class, 'payRemaining'])->name('transactions.pay');
         Route::delete('/transactions/{transaction}', [AdminController::class, 'destroyTransaction'])->name('transactions.destroy');
 
         Route::get('/products', [ProductController::class, 'index'])->name('products.index');
@@ -59,4 +63,9 @@ Route::middleware(['auth', 'role:admin'])
         Route::put('/customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
         Route::patch('/customers/{customer}/toggle-member', [CustomerController::class, 'toggleMember'])->name('customers.toggle-member');
         Route::delete('/customers/{customer}', [CustomerController::class, 'destroy'])->name('customers.destroy');
+
+        Route::get('/cashiers', [CashierController::class, 'index'])->name('cashiers.index');
+        Route::post('/cashiers', [CashierController::class, 'store'])->name('cashiers.store');
+        Route::put('/cashiers/{user}', [CashierController::class, 'update'])->name('cashiers.update');
+        Route::delete('/cashiers/{user}', [CashierController::class, 'destroy'])->name('cashiers.destroy');
     });

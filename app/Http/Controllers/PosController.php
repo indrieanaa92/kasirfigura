@@ -29,17 +29,24 @@ class PosController extends Controller
         $customers = Customer::orderBy('name')
             ->get(['id', 'name', 'phone', 'is_member']);
 
+        $unpaidTransactions = Transaction::with(['user:id,name', 'details.product:id,name,size,price,price_member,price_umum'])
+            ->where('remaining_amount', '>', 0)
+            ->latest()
+            ->get();
+
         $recentTransactions = Transaction::with(['user:id,name', 'details.product:id,name,size,price,price_member,price_umum'])
             ->where('user_id', $request->user()->id)
             ->latest()
-            ->take(6)
+            ->take(10)
             ->get();
 
         return view('pos.index', [
             'products' => $products,
             'customers' => $customers,
+            'unpaidTransactions' => $unpaidTransactions,
             'recentTransactions' => $recentTransactions,
             'paymentMethods' => Transaction::PAYMENT_METHODS,
+            'paymentStatuses' => Transaction::PAYMENT_STATUSES,
             'customerTypes' => Transaction::CUSTOMER_TYPES,
         ]);
     }
@@ -56,6 +63,7 @@ class PosController extends Controller
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'payment_method' => ['nullable', 'string', Rule::in(array_keys(Transaction::PAYMENT_METHODS))],
+            'payment_status' => ['nullable', 'string', Rule::in(array_keys(Transaction::PAYMENT_STATUSES))],
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
         ], [
             'customer_name.required' => 'Nama pembeli wajib diisi.',
@@ -64,10 +72,12 @@ class PosController extends Controller
             'items.min' => 'Tambahkan minimal 1 figura sebelum checkout.',
             'items.*.quantity.min' => 'Jumlah pembelian minimal 1 unit.',
             'payment_method.in' => 'Metode pembayaran tidak valid.',
+            'payment_status.in' => 'Status pembayaran tidak valid.',
             'paid_amount.min' => 'Nominal pembayaran tidak boleh negatif.',
         ]);
 
         $paymentMethod = $validated['payment_method'] ?? Transaction::PAYMENT_CASH;
+        $paymentStatus = $validated['payment_status'] ?? Transaction::STATUS_LUNAS;
         $customerName = trim((string) $validated['customer_name']);
 
         // Check if buyer is registered as Member in the customers database (controlled by Admin)
@@ -93,7 +103,7 @@ class PosController extends Controller
             ->map(fn ($entries) => (int) $entries->sum('quantity'))
             ->sortKeys();
 
-        $transaction = DB::transaction(function () use ($request, $requestedQuantities, $paymentMethod, $customerType, $customerName, $validated): Transaction {
+        $transaction = DB::transaction(function () use ($request, $requestedQuantities, $paymentMethod, $paymentStatus, $customerType, $customerName, $validated): Transaction {
             $products = Product::whereIn('id', $requestedQuantities->keys()->all())
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -132,21 +142,55 @@ class PosController extends Controller
                 ];
             }
 
-            if ($paymentMethod === Transaction::PAYMENT_CASH) {
-                $rawPaid = $validated['paid_amount'] ?? null;
-                $paidAmount = $rawPaid !== null ? round((float) $rawPaid, 2) : $totalAmount;
+            $remainingAmount = 0.0;
+            $resolvedStatus = $paymentStatus;
 
-                if ($paidAmount < $totalAmount) {
-                    $formattedTotal = number_format($totalAmount, 0, ',', '.');
+            if ($paymentStatus === Transaction::STATUS_HUTANG) {
+                $paidAmount = 0.0;
+                $changeAmount = 0.0;
+                $remainingAmount = $totalAmount;
+            } elseif ($paymentStatus === Transaction::STATUS_DP) {
+                $rawPaid = $validated['paid_amount'] ?? null;
+                $paidAmount = $rawPaid !== null ? round((float) $rawPaid, 2) : 0.0;
+
+                if ($paidAmount <= 0) {
                     throw ValidationException::withMessages([
-                        'paid_amount' => ["Uang tunai yang diterima kurang dari total tagihan (Rp {$formattedTotal})."],
+                        'paid_amount' => ['Nominal DP harus lebih dari Rp 0. Pilih status "Hutang" jika belum membayar sama sekali.'],
                     ]);
                 }
 
-                $changeAmount = round($paidAmount - $totalAmount, 2);
+                if ($paidAmount >= $totalAmount) {
+                    $resolvedStatus = Transaction::STATUS_LUNAS;
+                    $changeAmount = $paymentMethod === Transaction::PAYMENT_CASH
+                        ? round($paidAmount - $totalAmount, 2)
+                        : 0.0;
+                    if ($paymentMethod !== Transaction::PAYMENT_CASH) {
+                        $paidAmount = $totalAmount;
+                    }
+                    $remainingAmount = 0.0;
+                } else {
+                    $changeAmount = 0.0;
+                    $remainingAmount = round($totalAmount - $paidAmount, 2);
+                }
             } else {
-                $paidAmount = $totalAmount;
-                $changeAmount = 0.0;
+                // Lunas
+                if ($paymentMethod === Transaction::PAYMENT_CASH) {
+                    $rawPaid = $validated['paid_amount'] ?? null;
+                    $paidAmount = $rawPaid !== null ? round((float) $rawPaid, 2) : $totalAmount;
+
+                    if ($paidAmount < $totalAmount) {
+                        $formattedTotal = number_format($totalAmount, 0, ',', '.');
+                        throw ValidationException::withMessages([
+                            'paid_amount' => ["Uang tunai yang diterima kurang dari total tagihan (Rp {$formattedTotal}). Pilih status DP atau Hutang jika belum lunas."],
+                        ]);
+                    }
+
+                    $changeAmount = round($paidAmount - $totalAmount, 2);
+                } else {
+                    $paidAmount = $totalAmount;
+                    $changeAmount = 0.0;
+                }
+                $remainingAmount = 0.0;
             }
 
             $transaction = Transaction::create([
@@ -156,8 +200,11 @@ class PosController extends Controller
                 'customer_type' => $customerType,
                 'total_amount' => $totalAmount,
                 'payment_method' => $paymentMethod,
+                'payment_status' => $resolvedStatus,
                 'paid_amount' => $paidAmount,
                 'change_amount' => $changeAmount,
+                'remaining_amount' => $remainingAmount,
+                'paid_at' => $remainingAmount <= 0 ? now() : null,
             ]);
 
             foreach ($lineItems as $item) {
@@ -206,6 +253,68 @@ class PosController extends Controller
         } while (Transaction::where('invoice_number', $invoice)->exists());
 
         return $invoice;
+    }
+
+    /**
+     * Record an additional payment or full settlement for a DP/Hutang transaction.
+     */
+    public function payRemaining(Request $request, Transaction $transaction): JsonResponse|RedirectResponse
+    {
+        // Izinkan kasir manapun melunasi transaksi DP/Hutang yang belum lunas (lintas shift/hari)
+        if ($transaction->remaining_amount <= 0 && $transaction->user_id !== $request->user()->id && ! $request->user()->isAdmin()) {
+            abort(403, 'Anda tidak memiliki hak untuk mengubah transaksi ini.');
+        }
+
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:1'],
+        ], [
+            'amount.required' => 'Nominal pelunasan wajib diisi.',
+            'amount.min' => 'Nominal pelunasan minimal Rp 1.',
+        ]);
+
+        $currentRemaining = round((float) $transaction->remaining_amount, 2);
+        if ($currentRemaining <= 0) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Transaksi ini sudah lunas.'], 422);
+            }
+            return back()->with('success', 'Transaksi ini sudah lunas.');
+        }
+
+        $payAmount = round((float) $validated['amount'], 2);
+        $newPaid = round((float) $transaction->paid_amount + $payAmount, 2);
+        $totalAmount = round((float) $transaction->total_amount, 2);
+
+        if ($newPaid >= $totalAmount) {
+            $change = round($newPaid - $totalAmount, 2);
+            $transaction->update([
+                'paid_amount' => $newPaid,
+                'change_amount' => $change,
+                'remaining_amount' => 0.0,
+                'payment_status' => Transaction::STATUS_LUNAS,
+                'paid_at' => now(),
+            ]);
+            $msg = "Transaksi {$transaction->invoice_number} berhasil dilunasi!";
+        } else {
+            $newRemaining = round($totalAmount - $newPaid, 2);
+            $transaction->update([
+                'paid_amount' => $newPaid,
+                'remaining_amount' => $newRemaining,
+                'payment_status' => Transaction::STATUS_DP,
+            ]);
+            $formattedRem = number_format($newRemaining, 0, ',', '.');
+            $msg = "Pembayaran dicatat. Sisa kurang bayar: Rp {$formattedRem}.";
+        }
+
+        $transaction->load(['user:id,name', 'details.product:id,name,size,price,price_member,price_umum']);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $msg,
+                'transaction' => $transaction,
+            ]);
+        }
+
+        return back()->with('success', $msg);
     }
 
     /**

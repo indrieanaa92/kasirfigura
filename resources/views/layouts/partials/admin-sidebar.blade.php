@@ -63,6 +63,15 @@
                 <span>Dashboard &amp; Laporan</span>
             </a>
 
+            <a href="{{ route('admin.receivables.index') }}"
+               @click="sidebarOpen = false"
+               class="flex items-center gap-3 px-4 py-3 min-h-[44px] rounded-xl text-sm font-semibold transition {{ request()->routeIs('admin.receivables.*') ? 'bg-amber-500/20 text-amber-100 shadow-inner backdrop-blur-sm border border-amber-400/30' : 'text-stone-300 hover:bg-white/10 hover:text-white' }}">
+                <svg class="h-5 w-5 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Piutang (DP &amp; Hutang)</span>
+            </a>
+
             <a href="{{ route('admin.products.index') }}"
                @click="sidebarOpen = false"
                class="flex items-center gap-3 px-4 py-3 min-h-[44px] rounded-xl text-sm font-semibold transition {{ request()->routeIs('admin.products.*') ? 'bg-amber-500/20 text-amber-100 shadow-inner backdrop-blur-sm border border-amber-400/30' : 'text-stone-300 hover:bg-white/10 hover:text-white' }}">
@@ -79,6 +88,15 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
                 <span>Kelola Member / Pelanggan</span>
+            </a>
+
+            <a href="{{ route('admin.cashiers.index') }}"
+               @click="sidebarOpen = false"
+               class="flex items-center gap-3 px-4 py-3 min-h-[44px] rounded-xl text-sm font-semibold transition {{ request()->routeIs('admin.cashiers.*') ? 'bg-amber-500/20 text-amber-100 shadow-inner backdrop-blur-sm border border-amber-400/30' : 'text-stone-300 hover:bg-white/10 hover:text-white' }}">
+                <svg class="h-5 w-5 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                </svg>
+                <span>Kelola Akun Kasir</span>
             </a>
         </nav>
     </div>

@@ -88,7 +88,9 @@ class SimpleXlsxExporter
 
         $rows[] = ['style' => 2, 'cells' => ['Ringkasan Keuangan', 'Nilai']];
         $rows[] = ['style' => 0, 'cells' => ['Periode Laporan', $monthLabel . ' (' . $report['selectedMonth'] . ')']];
-        $rows[] = ['style' => 0, 'cells' => ['Total Penghasilan Bulan Terpilih', $this->formatRupiah($report['filteredRevenue'])]];
+        $rows[] = ['style' => 0, 'cells' => ['Total Nilai Penjualan (Omzet)', $this->formatRupiah($report['filteredRevenue'])]];
+        $rows[] = ['style' => 0, 'cells' => ['Total Uang Masuk (Terbayar)', $this->formatRupiah($report['filteredPaidRevenue'] ?? $report['filteredRevenue'])]];
+        $rows[] = ['style' => 0, 'cells' => ['Total Kurang Bayar (Piutang DP/Hutang)', $this->formatRupiah($report['filteredRemainingDebt'] ?? 0)]];
         $rows[] = ['style' => 0, 'cells' => ['Pemasukan Hari Ini (' . ($report['todayLabel'] ?? '') . ')', $this->formatRupiah($report['dailyRevenue'])]];
         $rows[] = ['style' => 0, 'cells' => ['Pemasukan Minggu Ini (' . ($report['currentWeekLabel'] ?? '') . ')', $this->formatRupiah($report['weeklyRevenue'])]];
         $rows[] = ['style' => 0, 'cells' => ['Jumlah Transaksi Bulan Terpilih', (int) $report['filteredTransactionCount']]];
@@ -150,7 +152,7 @@ class SimpleXlsxExporter
 
         $rows[] = ['style' => 0, 'cells' => []];
         $rows[] = ['style' => 1, 'cells' => ['DATA TRANSAKSI BULANAN']];
-        $rows[] = ['style' => 2, 'cells' => ['No', 'No. Invoice', 'Tanggal & Waktu', 'Kasir', 'Nama Pembeli', 'Status', 'Metode Bayar', 'Rincian Figura Terjual', 'Total Pembayaran']];
+        $rows[] = ['style' => 2, 'cells' => ['No', 'No. Invoice', 'Tanggal & Waktu', 'Kasir', 'Nama Pembeli', 'Status', 'Metode Bayar', 'Status Bayar', 'Rincian Figura Terjual', 'Total Tagihan', 'DP / Dibayar', 'Kurang Bayar', 'Tanggal Lunas']];
 
         if (count($report['transactions']) > 0) {
             foreach ($report['transactions'] as $index => $trx) {
@@ -170,8 +172,12 @@ class SimpleXlsxExporter
                         (string) ($trx->customer_name ?? 'Umum'),
                         (string) $trx->customer_type_label,
                         (string) $trx->payment_method_label,
+                        (string) $trx->payment_status_label,
                         $itemsText !== '' ? $itemsText : '-',
                         $this->formatRupiah($trx->total_amount),
+                        $this->formatRupiah($trx->paid_amount),
+                        $this->formatRupiah($trx->remaining_amount ?? 0),
+                        $trx->paid_at ? $trx->paid_at->format('d/m/Y H:i') : '-',
                     ],
                 ];
             }

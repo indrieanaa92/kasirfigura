@@ -120,6 +120,13 @@ class SalesReportService
             'dailyBreakdown' => $dailyBreakdown,
             'weeklyBreakdown' => $weeklyBreakdown,
             'filteredRevenue' => (float) $transactions->sum('total_amount'),
+            'filteredPaidRevenue' => (float) $transactions->sum(
+                fn (Transaction $t) => max(0, (float) $t->total_amount - (float) $t->remaining_amount)
+            ),
+            'filteredRemainingDebt' => (float) $transactions->sum('remaining_amount'),
+            'filteredUnpaidCount' => (int) $transactions->filter(
+                fn (Transaction $t) => (float) $t->remaining_amount > 0
+            )->count(),
             'filteredTransactionCount' => $transactions->count(),
             'filteredUnitsSold' => (int) $transactions->sum(
                 fn (Transaction $transaction) => $transaction->details->sum('quantity')

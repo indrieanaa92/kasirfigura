@@ -65,13 +65,20 @@
             <div class="rounded-2xl bg-white p-5 border border-stone-200/80 shadow-sm">
                 <p class="text-xs font-semibold uppercase tracking-wider text-stone-400">Penghasilan ({{ $monthLabel }})</p>
                 <p class="mt-2 text-2xl font-extrabold text-stone-900">Rp {{ number_format($filteredRevenue, 0, ',', '.') }}</p>
-                <p class="mt-1 text-xs text-stone-500">Sesuai filter bulan aktif</p>
+                <p class="mt-1 text-xs text-stone-500">
+                    Uang Masuk: <strong class="text-emerald-700">Rp {{ number_format($filteredPaidRevenue ?? $filteredRevenue, 0, ',', '.') }}</strong>
+                </p>
             </div>
 
             <div class="rounded-2xl bg-white p-5 border border-stone-200/80 shadow-sm">
                 <p class="text-xs font-semibold uppercase tracking-wider text-stone-400">Volume ({{ $monthLabel }})</p>
                 <p class="mt-2 text-2xl font-extrabold text-stone-900">{{ $filteredTransactionCount }} Transaksi</p>
-                <p class="mt-1 text-xs text-stone-500">{{ $filteredUnitsSold }} unit figura terjual</p>
+                <p class="mt-1 text-xs text-stone-500">
+                    {{ $filteredUnitsSold }} unit figura terjual
+                    @if (($filteredRemainingDebt ?? 0) > 0)
+                        &bull; <a href="{{ route('admin.receivables.index') }}" class="font-bold text-rose-600 underline hover:text-rose-800">Kurang Bayar: Rp {{ number_format($filteredRemainingDebt, 0, ',', '.') }} ({{ $filteredUnpaidCount }} trx)</a>
+                    @endif
+                </p>
             </div>
         </section>
 
@@ -243,16 +250,51 @@
                                         <span class="inline-flex rounded-lg bg-amber-50 border border-amber-200/70 px-2 py-0.5 font-semibold text-amber-800">
                                             {{ $trx->payment_method_label }}
                                         </span>
+                                        <div class="mt-1">
+                                            @if ($trx->remaining_amount > 0)
+                                                <span class="inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase {{ $trx->payment_status === 'hutang' ? 'bg-rose-100 text-rose-800' : 'bg-blue-100 text-blue-800' }}">
+                                                    {{ $trx->payment_status_label }}
+                                                </span>
+                                            @else
+                                                <span class="inline-flex rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
+                                                    Lunas
+                                                </span>
+                                            @endif
+                                        </div>
                                     </td>
                                     <td class="px-5 py-3.5 text-xs text-stone-600">
                                         @foreach ($trx->details as $detail)
                                             <div>{{ $detail->product?->name ?? 'Produk Dihapus' }} ({{ $detail->product?->size }}) &times; {{ $detail->quantity }}</div>
                                         @endforeach
                                     </td>
-                                    <td class="px-5 py-3.5 text-right font-bold text-amber-700 whitespace-nowrap">
-                                        Rp {{ number_format($trx->total_amount, 0, ',', '.') }}
+                                    <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                                        <div class="font-bold text-amber-700">
+                                            Rp {{ number_format($trx->total_amount, 0, ',', '.') }}
+                                        </div>
+                                        @if ($trx->remaining_amount > 0)
+                                            <div class="text-[11px] text-stone-500">
+                                                DP: Rp {{ number_format($trx->paid_amount, 0, ',', '.') }}
+                                            </div>
+                                            <div class="text-[11px] font-bold text-rose-600">
+                                                Kurang: Rp {{ number_format($trx->remaining_amount, 0, ',', '.') }}
+                                            </div>
+                                        @endif
                                     </td>
-                                    <td class="px-5 py-3.5 text-center whitespace-nowrap">
+                                    <td class="px-5 py-3.5 text-center whitespace-nowrap space-x-1">
+                                        @if ($trx->remaining_amount > 0)
+                                            <form method="POST"
+                                                  action="{{ route('admin.transactions.pay', $trx) }}"
+                                                  onsubmit="return confirm('Tandai transaksi {{ $trx->invoice_number }} sebagai LUNAS (sisa Rp {{ number_format($trx->remaining_amount, 0, ',', '.') }})?');"
+                                                  class="inline-block">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit"
+                                                        title="Lunasi Pembayaran"
+                                                        class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 text-xs font-bold transition cursor-pointer">
+                                                    Lunasi
+                                                </button>
+                                            </form>
+                                        @endif
                                         <form method="POST"
                                               action="{{ route('admin.transactions.destroy', $trx) }}"
                                               onsubmit="return confirm('Hapus riwayat transaksi {{ $trx->invoice_number }}? Stok figura akan otomatis dikembalikan.');"

@@ -4,8 +4,11 @@
 
 @section('content')
 <style>
-    .receipt-paper {
-        font-variant-numeric: tabular-nums;
+    .receipt-paper,
+    .receipt-paper * {
+        font-family: 'Arial', 'Helvetica Neue', 'Segoe UI', sans-serif !important;
+        font-variant-numeric: tabular-nums !important;
+        font-feature-settings: "zero" 0 !important;
     }
 
     @media print {
@@ -44,6 +47,8 @@
             border-radius: 0 !important;
             background: #ffffff !important;
             color: #000000 !important;
+            font-family: 'Arial', 'Helvetica Neue', 'Segoe UI', sans-serif !important;
+            font-feature-settings: "zero" 0 !important;
             font-size: 9.5px !important;
             line-height: 1.3 !important;
             overflow: hidden !important;
@@ -60,7 +65,7 @@
     }
 </style>
 
-<div x-data="posApp(@js($products), @js($customers), @js($recentTransactions), @js($paymentMethods), @js($customerTypes))"
+<div x-data="posApp(@js($products), @js($customers), @js($recentTransactions), @js($unpaidTransactions), @js($paymentMethods), @js($customerTypes))"
      class="min-h-screen flex flex-col bg-stone-100/70">
 
     {{-- Sticky Top Header --}}
@@ -469,14 +474,42 @@
                             </div>
                         </div>
 
-                        {{-- Right Column: Cash Tendered & Selesaikan Pembayaran --}}
+                        {{-- Right Column: Status Pembayaran (Lunas / DP / Hutang) & Selesaikan Pembayaran --}}
                         <div class="lg:col-span-6 space-y-4">
                             <h3 class="text-xs font-bold uppercase tracking-wider text-stone-700">
                                 4. Penyelesaian Pembayaran
                             </h3>
 
-                            {{-- Cash Payment Inputs --}}
-                            <div x-show="paymentMethod === 'cash'" class="p-4 rounded-2xl bg-white border border-stone-200 shadow-xs space-y-3">
+                            {{-- Payment Status Selector: Lunas / DP / Hutang --}}
+                            <div class="grid grid-cols-3 gap-2">
+                                <button type="button"
+                                        @click="paymentStatus = 'lunas'; errorMessage = ''"
+                                        :class="paymentStatus === 'lunas'
+                                            ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm font-bold'
+                                            : 'border-stone-200 bg-white text-stone-700 hover:bg-emerald-50 hover:border-emerald-300 font-semibold'"
+                                        class="min-h-[42px] rounded-xl border px-2 py-2 text-xs transition text-center cursor-pointer">
+                                    Lunas
+                                </button>
+                                <button type="button"
+                                        @click="paymentStatus = 'dp'; errorMessage = ''"
+                                        :class="paymentStatus === 'dp'
+                                            ? 'border-blue-600 bg-blue-600 text-white shadow-sm font-bold'
+                                            : 'border-stone-200 bg-white text-stone-700 hover:bg-blue-50 hover:border-blue-300 font-semibold'"
+                                        class="min-h-[42px] rounded-xl border px-2 py-2 text-xs transition text-center cursor-pointer">
+                                    DP (Uang Muka)
+                                </button>
+                                <button type="button"
+                                        @click="paymentStatus = 'hutang'; errorMessage = ''"
+                                        :class="paymentStatus === 'hutang'
+                                            ? 'border-rose-600 bg-rose-600 text-white shadow-sm font-bold'
+                                            : 'border-stone-200 bg-white text-stone-700 hover:bg-rose-50 hover:border-rose-300 font-semibold'"
+                                        class="min-h-[42px] rounded-xl border px-2 py-2 text-xs transition text-center cursor-pointer">
+                                    Hutang
+                                </button>
+                            </div>
+
+                            {{-- MODE 1: LUNAS + CASH --}}
+                            <div x-show="paymentStatus === 'lunas' && paymentMethod === 'cash'" class="p-4 rounded-2xl bg-white border border-stone-200 shadow-xs space-y-3">
                                 <div>
                                     <label class="block text-xs font-semibold text-stone-700 mb-1">
                                         Nominal Uang Diterima (Rp)
@@ -527,12 +560,76 @@
                                 </div>
                             </div>
 
-                            {{-- Non-Cash Payment Notice --}}
-                            <div x-show="paymentMethod !== 'cash'" class="p-4 rounded-2xl bg-white border border-stone-200 shadow-xs text-xs space-y-1">
-                                <p class="font-bold text-stone-800">Pembayaran Non-Tunai:</p>
+                            {{-- MODE 1B: LUNAS + NON-CASH --}}
+                            <div x-show="paymentStatus === 'lunas' && paymentMethod !== 'cash'" class="p-4 rounded-2xl bg-white border border-stone-200 shadow-xs text-xs space-y-1">
+                                <p class="font-bold text-stone-800">Pembayaran Non-Tunai (Lunas):</p>
                                 <p class="text-stone-600">
                                     Total pembayaran disesuaikan otomatis tepat sebesar <strong class="text-amber-700" x-text="formatRupiah(grandTotal)"></strong> tanpa uang kembalian.
                                 </p>
+                            </div>
+
+                            {{-- MODE 2: DP (UANG MUKA) --}}
+                            <div x-show="paymentStatus === 'dp'" x-cloak class="p-4 rounded-2xl bg-blue-50/60 border border-blue-200 shadow-xs space-y-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-blue-900 mb-1">
+                                        Nominal DP / Uang Muka (Rp)
+                                    </label>
+                                    <input type="number"
+                                           min="0"
+                                           step="1000"
+                                           x-model.number="dpAmount"
+                                           placeholder="Masukkan nominal DP yang dibayar..."
+                                           class="w-full min-h-[44px] rounded-xl border border-blue-300 bg-white px-3.5 py-2 text-base font-bold font-mono text-stone-900 focus:border-blue-600 focus:outline-none">
+                                </div>
+
+                                {{-- Quick DP Buttons --}}
+                                <div class="flex flex-wrap gap-1.5 text-xs">
+                                    <button type="button"
+                                            @click="dpAmount = Math.round(grandTotal * 0.25)"
+                                            class="rounded-lg bg-white border border-blue-200 hover:bg-blue-100 px-2.5 py-1 text-blue-800 font-semibold transition cursor-pointer">
+                                        DP 25%
+                                    </button>
+                                    <button type="button"
+                                            @click="dpAmount = Math.round(grandTotal * 0.5)"
+                                            class="rounded-lg bg-white border border-blue-200 hover:bg-blue-100 px-2.5 py-1 text-blue-800 font-semibold transition cursor-pointer">
+                                        DP 50%
+                                    </button>
+                                    <button type="button"
+                                            @click="dpAmount = 50000"
+                                            class="rounded-lg bg-white border border-blue-200 hover:bg-blue-100 px-2.5 py-1 text-blue-800 font-semibold transition cursor-pointer">
+                                        50rb
+                                    </button>
+                                    <button type="button"
+                                            @click="dpAmount = 100000"
+                                            class="rounded-lg bg-white border border-blue-200 hover:bg-blue-100 px-2.5 py-1 text-blue-800 font-semibold transition cursor-pointer">
+                                        100rb
+                                    </button>
+                                </div>
+
+                                <div class="pt-2 border-t border-blue-200/80 space-y-1 text-xs">
+                                    <div class="flex items-center justify-between text-stone-700">
+                                        <span>DP Dibayar:</span>
+                                        <span class="font-bold font-mono text-blue-800" x-text="formatRupiah(dpAmount || 0)"></span>
+                                    </div>
+                                    <div class="flex items-center justify-between">
+                                        <span class="font-bold text-rose-700">Kurang Bayar:</span>
+                                        <span class="text-base font-extrabold font-mono text-rose-700"
+                                              x-text="formatRupiah(remainingAmount)"></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- MODE 3: HUTANG --}}
+                            <div x-show="paymentStatus === 'hutang'" x-cloak class="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 shadow-xs space-y-2 text-xs">
+                                <p class="font-bold text-rose-900">Pembayaran Berbasis Hutang (Belum Bayar):</p>
+                                <div class="flex items-center justify-between text-stone-700">
+                                    <span>DP / Dibayar Saat Ini:</span>
+                                    <span class="font-bold font-mono">Rp 0</span>
+                                </div>
+                                <div class="pt-1.5 border-t border-rose-200 flex items-center justify-between">
+                                    <span class="font-bold text-rose-700">Total Kurang Bayar (Hutang):</span>
+                                    <span class="text-base font-extrabold font-mono text-rose-700" x-text="formatRupiah(grandTotal)"></span>
+                                </div>
                             </div>
 
                             {{-- Submit Checkout Button --}}
@@ -553,6 +650,70 @@
                     </div>
                 </div>
 
+            </div>
+        </div>
+
+        {{-- DAFTAR PEMBAYARAN BELUM LUNAS (DP / HUTANG - LINTAS HARI) --}}
+        <div class="rounded-3xl bg-white border-2 border-rose-200/80 shadow-sm p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-sm font-extrabold text-rose-900">Daftar Pembayaran Belum Lunas (DP / Hutang)</h2>
+                        <span class="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-800"
+                              x-text="unpaidTransactions.length + ' Transaksi'"></span>
+                    </div>
+                    <p class="text-xs text-stone-500 mt-0.5">Menampilkan seluruh transaksi DP &amp; Hutang yang masih memiliki kurang bayar dari hari ini maupun hari sebelumnya.</p>
+                </div>
+
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <input type="text"
+                           x-model="unpaidSearch"
+                           placeholder="Cari pembeli / invoice..."
+                           class="w-full sm:w-56 min-h-[38px] rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs focus:border-rose-500 focus:bg-white focus:outline-none">
+                </div>
+            </div>
+
+            <div x-show="filteredUnpaidTransactions.length === 0" class="text-xs text-stone-400 py-4 text-center">
+                Tidak ada pembayaran DP atau Hutang yang belum lunas. Semua transaksi sudah lunas!
+            </div>
+
+            <div class="space-y-2.5" x-show="filteredUnpaidTransactions.length > 0">
+                <template x-for="trx in filteredUnpaidTransactions" :key="'unpaid-' + trx.id">
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-rose-50/40 px-4 py-3 border border-rose-200/70 text-xs">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-bold font-mono text-stone-900" x-text="trx.invoice_number"></span>
+                                <span class="rounded-md px-2 py-0.5 text-[11px] font-bold uppercase"
+                                      :class="trx.payment_status === 'hutang' ? 'bg-rose-600 text-white' : 'bg-blue-600 text-white'"
+                                      x-text="trx.payment_status_label || (trx.payment_status === 'hutang' ? 'Hutang' : 'DP')"></span>
+                                <span class="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800"
+                                      x-text="trx.payment_method_label || formatPaymentLabel(trx.payment_method)"></span>
+                            </div>
+                            <p class="text-stone-700 mt-1">
+                                Pembeli: <strong class="text-stone-900" x-text="trx.customer_name || '-'"></strong>
+                                &bull; <span class="text-stone-500" x-text="formatDate(trx.created_at)"></span>
+                            </p>
+                            <p class="mt-1 text-[11px]">
+                                <span class="text-stone-500">Total:</span> <strong class="font-mono text-stone-800" x-text="formatRupiah(trx.total_amount)"></strong>
+                                &bull; <span class="text-stone-500">DP/Dibayar:</span> <strong class="font-mono text-blue-700" x-text="formatRupiah(trx.paid_amount)"></strong>
+                                &bull; <span class="font-bold text-rose-700">Kurang Bayar: <span class="font-mono font-extrabold" x-text="formatRupiah(trx.remaining_amount)"></span></span>
+                            </p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button"
+                                    @click="openSettleModal(trx)"
+                                    class="min-h-[38px] rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition cursor-pointer">
+                                Lunasi / Bayar
+                            </button>
+                            <button type="button"
+                                    @click="openReceipt(trx)"
+                                    class="min-h-[38px] rounded-xl border border-stone-300 bg-white hover:bg-amber-50 hover:border-amber-400 px-3 py-1.5 text-xs font-semibold text-stone-700 transition cursor-pointer">
+                                Cetak Struk
+                            </button>
+                        </div>
+                    </div>
+                </template>
             </div>
         </div>
 
@@ -580,15 +741,31 @@
                                 <span class="rounded-md px-2 py-0.5 text-[11px] font-bold"
                                       :class="(trx.customer_type === 'member' || trx.customer_type === 'sales' || trx.customer_type === 'agen') ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-stone-200 text-stone-700'"
                                       x-text="trx.customer_type_label || (trx.customer_type === 'member' ? 'Member' : 'Umum')"></span>
+                                <span class="rounded-md px-2 py-0.5 text-[11px] font-bold uppercase"
+                                      :class="Number(trx.remaining_amount || 0) > 0 ? (trx.payment_status === 'hutang' ? 'bg-rose-100 text-rose-800' : 'bg-blue-100 text-blue-800') : 'bg-emerald-100 text-emerald-800'"
+                                      x-text="Number(trx.remaining_amount || 0) > 0 ? (trx.payment_status_label || (trx.payment_status === 'hutang' ? 'Hutang' : 'DP')) : 'Lunas'"></span>
                             </div>
                             <p class="text-stone-600 mt-1">
                                 Pembeli: <strong class="text-stone-900" x-text="trx.customer_name || '-'"></strong>
                                 &bull; <span class="text-stone-400" x-text="formatDate(trx.created_at)"></span>
                             </p>
+                            <template x-if="Number(trx.remaining_amount || 0) > 0">
+                                <p class="mt-1 text-[11px] font-semibold text-rose-700">
+                                    DP/Dibayar: <span class="font-mono" x-text="formatRupiah(trx.paid_amount)"></span>
+                                    &bull; Kurang Bayar: <span class="font-mono font-extrabold" x-text="formatRupiah(trx.remaining_amount)"></span>
+                                </p>
+                            </template>
                         </div>
 
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <span class="font-bold font-mono text-base text-amber-700" x-text="formatRupiah(trx.total_amount)"></span>
+                            <template x-if="Number(trx.remaining_amount || 0) > 0">
+                                <button type="button"
+                                        @click="openSettleModal(trx)"
+                                        class="min-h-[38px] rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition cursor-pointer">
+                                    Lunasi / Bayar
+                                </button>
+                            </template>
                             <button type="button"
                                     @click="openReceipt(trx)"
                                     class="min-h-[38px] rounded-xl border border-stone-300 bg-white hover:bg-amber-50 hover:border-amber-400 active:bg-amber-100 px-3.5 py-1.5 text-xs font-semibold text-stone-700 transition cursor-pointer">
@@ -630,9 +807,9 @@
                 </span>
             </div>
 
-            {{-- Clean Thermal-Ready Receipt Card (Fixed 50/55mm) --}}
+            {{-- Clean Thermal-Ready Receipt Card (Fixed 50/55mm, Font Arial agar 0 tidak menyerupai 8) --}}
             <div id="printable-receipt"
-                 class="receipt-paper receipt-58 max-w-[235px] mx-auto w-full rounded-2xl bg-white p-4 text-stone-900 shadow-2xl border border-stone-200 font-mono text-[11px] leading-snug">
+                 class="receipt-paper receipt-58 max-w-[235px] mx-auto w-full rounded-2xl bg-white p-4 text-stone-900 shadow-2xl border border-stone-200 text-[11px] leading-snug">
 
                 {{-- Store Header & Address --}}
                 <div class="text-center border-b border-dashed border-stone-400 receipt-divider pb-2.5">
@@ -667,6 +844,11 @@
                         <span class="text-stone-500 shrink-0">Pembayaran</span>
                         <span class="font-bold text-stone-900 text-right" x-text="lastReceipt?.payment_method_label || formatPaymentLabel(lastReceipt?.payment_method)"></span>
                     </div>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-stone-500 shrink-0">Status Bayar</span>
+                        <span class="font-bold text-stone-900 text-right uppercase"
+                              x-text="Number(lastReceipt?.remaining_amount || 0) > 0 ? (lastReceipt?.payment_status_label || 'Belum Lunas') : 'LUNAS'"></span>
+                    </div>
                 </div>
 
                 {{-- Purchased Items --}}
@@ -679,7 +861,7 @@
                                     <span x-text="detail.product?.size || '-'"></span> &times; <span x-text="detail.quantity"></span>
                                     <span class="text-stone-400">@ <span x-text="formatRupiah(detail.unit_price || ((detail.subtotal || 0) / (detail.quantity || 1)))"></span></span>
                                 </span>
-                                <span class="font-semibold text-stone-900 font-mono" x-text="formatRupiah(detail.subtotal)"></span>
+                                <span class="font-semibold text-stone-900" x-text="formatRupiah(detail.subtotal)"></span>
                             </div>
                         </div>
                     </template>
@@ -689,16 +871,32 @@
                 <div class="py-2.5 border-b border-dashed border-stone-400 receipt-divider space-y-1 text-xs">
                     <div class="flex justify-between font-extrabold text-stone-900 pt-0.5">
                         <span>TOTAL TAGIHAN</span>
-                        <span class="font-mono text-sm" x-text="formatRupiah(lastReceipt?.total_amount)"></span>
+                        <span class="text-sm" x-text="formatRupiah(lastReceipt?.total_amount)"></span>
                     </div>
-                    <div class="flex justify-between text-stone-700 pt-1">
-                        <span>DITERIMA</span>
-                        <span class="font-mono" x-text="formatRupiah(lastReceipt?.paid_amount)"></span>
-                    </div>
-                    <div class="flex justify-between text-stone-700">
-                        <span>KEMBALIAN</span>
-                        <span class="font-mono font-bold" x-text="formatRupiah(lastReceipt?.change_amount)"></span>
-                    </div>
+                    <template x-if="Number(lastReceipt?.remaining_amount || 0) > 0">
+                        <div class="space-y-1 pt-1">
+                            <div class="flex justify-between text-stone-700">
+                                <span>DP / DIBAYAR</span>
+                                <span class="font-semibold" x-text="formatRupiah(lastReceipt?.paid_amount)"></span>
+                            </div>
+                            <div class="flex justify-between font-extrabold text-rose-700">
+                                <span>KURANG BAYAR</span>
+                                <span x-text="formatRupiah(lastReceipt?.remaining_amount)"></span>
+                            </div>
+                        </div>
+                    </template>
+                    <template x-if="Number(lastReceipt?.remaining_amount || 0) <= 0">
+                        <div class="space-y-1 pt-1">
+                            <div class="flex justify-between text-stone-700">
+                                <span>DITERIMA</span>
+                                <span x-text="formatRupiah(lastReceipt?.paid_amount)"></span>
+                            </div>
+                            <div class="flex justify-between text-stone-700">
+                                <span>KEMBALIAN</span>
+                                <span class="font-bold" x-text="formatRupiah(lastReceipt?.change_amount)"></span>
+                            </div>
+                        </div>
+                    </template>
                 </div>
 
                 {{-- Footer --}}
@@ -782,26 +980,100 @@
             </div>
         </div>
     </div>
+
+    {{-- MODAL PELUNASAN / CICILAN DP & HUTANG --}}
+    <div x-show="settleModalTrx"
+         x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 backdrop-blur-xs p-4 no-print">
+        <div @click.outside="settleModalTrx = null"
+             class="w-full max-w-md rounded-3xl bg-white shadow-2xl border border-stone-200 overflow-hidden">
+            <div class="px-6 py-4 bg-gradient-to-r from-stone-900 to-emerald-900 text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold">Pelunasan / Bayar Kekurangan</h3>
+                    <p class="text-xs text-emerald-200/90" x-text="settleModalTrx?.invoice_number + ' • ' + (settleModalTrx?.customer_name || '')"></p>
+                </div>
+                <button type="button" @click="settleModalTrx = null" class="text-xl leading-none text-stone-300 hover:text-white cursor-pointer">&times;</button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <div class="rounded-2xl bg-stone-50 border border-stone-200 p-4 text-xs space-y-1.5">
+                    <div class="flex justify-between text-stone-600">
+                        <span>Total Tagihan:</span>
+                        <span class="font-bold font-mono text-stone-900" x-text="formatRupiah(settleModalTrx?.total_amount)"></span>
+                    </div>
+                    <div class="flex justify-between text-stone-600">
+                        <span>Sudah Dibayar (DP):</span>
+                        <span class="font-bold font-mono text-blue-700" x-text="formatRupiah(settleModalTrx?.paid_amount)"></span>
+                    </div>
+                    <div class="pt-1.5 border-t border-stone-200 flex justify-between text-sm">
+                        <span class="font-bold text-rose-700">Kurang Bayar:</span>
+                        <span class="font-extrabold font-mono text-rose-700" x-text="formatRupiah(settleModalTrx?.remaining_amount)"></span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-stone-700 mb-1.5">Nominal Pembayaran Tambahan (Rp)</label>
+                    <input type="number"
+                           min="1"
+                           step="1000"
+                           x-model.number="settleAmount"
+                           placeholder="Masukkan nominal bayar..."
+                           class="w-full min-h-[44px] rounded-xl border border-stone-300 bg-stone-50 px-3.5 py-2 text-base font-bold font-mono text-stone-900 focus:border-emerald-600 focus:bg-white focus:outline-none">
+                    <div class="mt-2 flex flex-wrap gap-1.5">
+                        <button type="button"
+                                @click="settleAmount = Number(settleModalTrx?.remaining_amount || 0)"
+                                class="rounded-lg bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 cursor-pointer">
+                            Lunasi Semua (<span x-text="formatRupiah(settleModalTrx?.remaining_amount)"></span>)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button"
+                            @click="settleModalTrx = null"
+                            class="min-h-[42px] rounded-xl bg-stone-100 hover:bg-stone-200 px-4 py-2 text-xs font-bold text-stone-700 cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="button"
+                            @click="submitSettlement()"
+                            :disabled="isSettling || !settleAmount || Number(settleAmount) <= 0"
+                            class="min-h-[42px] rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-5 py-2 text-xs font-bold text-white shadow cursor-pointer">
+                        <span x-show="!isSettling">Simpan Pembayaran</span>
+                        <span x-show="isSettling" x-cloak>Menyimpan...</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
-    function posApp(initialProducts, initialCustomers, initialRecentTransactions, paymentMethods, customerTypes) {
+    function posApp(initialProducts, initialCustomers, initialRecentTransactions, initialUnpaidTransactions, paymentMethods, customerTypes) {
         return {
             products: initialProducts || [],
             customers: initialCustomers || [],
             recentTransactions: initialRecentTransactions || [],
+            unpaidTransactions: initialUnpaidTransactions || [],
+            unpaidSearch: '',
             paymentMethods: paymentMethods || { cash: 'Cash (Tunai)' },
             customerTypes: customerTypes || { member: 'Member', umum: 'Umum' },
 
             customerName: '',
             paymentMethod: 'cash',
+            paymentStatus: 'lunas', // 'lunas' | 'dp' | 'hutang'
             cashReceived: null,
+            dpAmount: null,
             isSubmitting: false,
             errorMessage: '',
             cartNotice: '',
             cartNoticeTimer: null,
             lastReceipt: null,
             receiptWidth: '58mm',
+
+            // Settlement Modal state (Pelunasan DP / Hutang)
+            settleModalTrx: null,
+            settleAmount: null,
+            isSettling: false,
 
             // Bluetooth / Serial state (initialized in data)
             btDevice: null,
@@ -826,6 +1098,15 @@
 
             get umumCustomers() {
                 return this.customers.filter(c => !c.is_member);
+            },
+
+            get filteredUnpaidTransactions() {
+                const q = this.unpaidSearch.trim().toLowerCase();
+                if (!q) return this.unpaidTransactions;
+                return this.unpaidTransactions.filter(t =>
+                    (t.customer_name || '').toLowerCase().includes(q) ||
+                    (t.invoice_number || '').toLowerCase().includes(q)
+                );
             },
 
             // Auto-detect member status from customerName
@@ -938,14 +1219,30 @@
             },
 
             get changeAmount() {
-                if (this.paymentMethod !== 'cash') return 0;
+                if (this.paymentStatus !== 'lunas' || this.paymentMethod !== 'cash') return 0;
                 if (this.cashReceived === null || this.cashReceived === '') return 0;
                 return Number(this.cashReceived) - this.grandTotal;
+            },
+
+            get remainingAmount() {
+                if (this.paymentStatus === 'hutang') return this.grandTotal;
+                if (this.paymentStatus === 'dp') {
+                    const dp = Number(this.dpAmount) || 0;
+                    return Math.max(0, this.grandTotal - dp);
+                }
+                return 0;
             },
 
             get canCheckout() {
                 if (this.validItems.length === 0) return false;
                 if (!this.customerName.trim()) return false;
+                if (this.paymentStatus === 'hutang') {
+                    return true;
+                }
+                if (this.paymentStatus === 'dp') {
+                    const dp = Number(this.dpAmount) || 0;
+                    return dp > 0 && dp < this.grandTotal;
+                }
                 if (this.paymentMethod === 'cash') {
                     return Number(this.cashReceived) >= this.grandTotal;
                 }
@@ -964,8 +1261,60 @@
                 this.customerName = '';
                 this.items = [{ row_id: ++this.rowCounter, product_id: '', product: null, quantity: 1 }];
                 this.paymentMethod = 'cash';
+                this.paymentStatus = 'lunas';
                 this.cashReceived = null;
+                this.dpAmount = null;
                 this.errorMessage = '';
+            },
+
+            openSettleModal(trx) {
+                this.settleModalTrx = trx;
+                this.settleAmount = Number(trx.remaining_amount || 0);
+            },
+
+            async submitSettlement() {
+                if (!this.settleModalTrx || this.isSettling) return;
+                const amount = Number(this.settleAmount) || 0;
+                if (amount <= 0) return;
+
+                this.isSettling = true;
+                try {
+                    const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+                    const response = await fetch(`/kasir/transactions/${this.settleModalTrx.id}/pay`, {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({ amount }),
+                    });
+                    const payload = await response.json();
+                    if (response.ok && payload.transaction) {
+                        const updated = payload.transaction;
+                        const idx = this.recentTransactions.findIndex(t => t.id === updated.id);
+                        if (idx !== -1) {
+                            this.recentTransactions.splice(idx, 1, updated);
+                        }
+                        if (Number(updated.remaining_amount || 0) <= 0) {
+                            this.unpaidTransactions = this.unpaidTransactions.filter(t => t.id !== updated.id);
+                        } else {
+                            const uIdx = this.unpaidTransactions.findIndex(t => t.id === updated.id);
+                            if (uIdx !== -1) {
+                                this.unpaidTransactions.splice(uIdx, 1, updated);
+                            }
+                        }
+                        this.settleModalTrx = null;
+                        this.lastReceipt = updated;
+                        this.showNotice(payload.message || 'Pembayaran berhasil dicatat.');
+                    } else {
+                        alert(payload.message || 'Gagal mencatat pelunasan.');
+                    }
+                } catch (e) {
+                    alert('Terjadi kesalahan jaringan saat mencatat pelunasan.');
+                } finally {
+                    this.isSettling = false;
+                }
             },
 
             openReceipt(transaction) {
@@ -1144,6 +1493,8 @@
                     add(this._padLine('Pembeli',  r.customer_name || '-', W));
                     add(this._padLine('Status',   r.customer_type_label || (r.customer_type === 'member' ? 'Member' : 'Umum'), W));
                     add(this._padLine('Bayar',    r.payment_method_label || r.payment_method, W));
+                    const isUnpaid = Number(r.remaining_amount || 0) > 0;
+                    add(this._padLine('Ket.Byr',  isUnpaid ? (r.payment_status_label || 'BELUM LUNAS').toUpperCase() : 'LUNAS', W));
                     add(div + '\n');
 
                     // Items
@@ -1160,8 +1511,13 @@
 
                     // Totals
                     add(esc.BOLD_ON, this._padLine('TOTAL', this.formatRupiah(r.total_amount), W), esc.BOLD_OFF);
-                    add(this._padLine('DITERIMA', this.formatRupiah(r.paid_amount), W));
-                    add(this._padLine('KEMBALI',  this.formatRupiah(r.change_amount), W));
+                    if (isUnpaid) {
+                        add(this._padLine('DP/BAYAR', this.formatRupiah(r.paid_amount), W));
+                        add(esc.BOLD_ON, this._padLine('KURANG', this.formatRupiah(r.remaining_amount), W), esc.BOLD_OFF);
+                    } else {
+                        add(this._padLine('DITERIMA', this.formatRupiah(r.paid_amount), W));
+                        add(this._padLine('KEMBALI',  this.formatRupiah(r.change_amount), W));
+                    }
                     add(div + '\n');
 
                     // Footer
@@ -1226,6 +1582,7 @@
                     const payload = await response.json();
                     if (response.ok) {
                         this.recentTransactions = this.recentTransactions.filter(t => t.id !== trx.id);
+                        this.unpaidTransactions = this.unpaidTransactions.filter(t => t.id !== trx.id);
                         if (Array.isArray(payload.products)) {
                             this.products = payload.products;
                         }
@@ -1251,9 +1608,21 @@
                     return;
                 }
 
-                if (this.paymentMethod === 'cash' && Number(this.cashReceived) < this.grandTotal) {
+                if (this.paymentStatus === 'lunas' && this.paymentMethod === 'cash' && Number(this.cashReceived) < this.grandTotal) {
                     this.errorMessage = 'Nominal uang tunai yang diterima kurang dari total tagihan.';
                     return;
+                }
+
+                if (this.paymentStatus === 'dp') {
+                    const dp = Number(this.dpAmount) || 0;
+                    if (dp <= 0) {
+                        this.errorMessage = 'Nominal DP harus lebih dari Rp 0. Gunakan status Hutang jika belum membayar.';
+                        return;
+                    }
+                    if (dp >= this.grandTotal) {
+                        this.errorMessage = 'Nominal DP sama dengan atau melebihi total tagihan. Pilih status Lunas.';
+                        return;
+                    }
                 }
 
                 this.isSubmitting = true;
@@ -1266,6 +1635,15 @@
                         quantity: Number(item.quantity)
                     }));
 
+                    let resolvedPaidAmount = this.grandTotal;
+                    if (this.paymentStatus === 'hutang') {
+                        resolvedPaidAmount = 0;
+                    } else if (this.paymentStatus === 'dp') {
+                        resolvedPaidAmount = Number(this.dpAmount) || 0;
+                    } else if (this.paymentMethod === 'cash') {
+                        resolvedPaidAmount = Number(this.cashReceived) || 0;
+                    }
+
                     const response = await fetch('{{ route("pos.checkout") }}', {
                         method: 'POST',
                         headers: {
@@ -1277,7 +1655,8 @@
                             customer_name: this.customerName.trim(),
                             customer_type: this.customerType,
                             payment_method: this.paymentMethod,
-                            paid_amount: this.paymentMethod === 'cash' ? Number(this.cashReceived) : this.grandTotal,
+                            payment_status: this.paymentStatus,
+                            paid_amount: resolvedPaidAmount,
                             items: payloadItems,
                         }),
                     });
@@ -1302,10 +1681,13 @@
                         this.customers = payload.customers;
                     }
 
-                    // Prepend to recent transactions
+                    // Prepend to recent transactions (and unpaid list if DP/Hutang)
                     this.recentTransactions.unshift(payload.transaction);
-                    if (this.recentTransactions.length > 8) {
+                    if (this.recentTransactions.length > 10) {
                         this.recentTransactions.pop();
+                    }
+                    if (Number(payload.transaction.remaining_amount || 0) > 0) {
+                        this.unpaidTransactions.unshift(payload.transaction);
                     }
 
                     // Reset order entry

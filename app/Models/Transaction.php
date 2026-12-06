@@ -23,6 +23,16 @@ class Transaction extends Model
         self::PAYMENT_DEBIT => 'Kartu Debit / EDC',
     ];
 
+    public const STATUS_LUNAS = 'lunas';
+    public const STATUS_DP = 'dp';
+    public const STATUS_HUTANG = 'hutang';
+
+    public const PAYMENT_STATUSES = [
+        self::STATUS_LUNAS => 'Lunas',
+        self::STATUS_DP => 'DP (Uang Muka)',
+        self::STATUS_HUTANG => 'Hutang',
+    ];
+
     public const CUSTOMER_MEMBER = 'member';
     public const CUSTOMER_UMUM = 'umum';
 
@@ -43,8 +53,11 @@ class Transaction extends Model
         'customer_type',
         'total_amount',
         'payment_method',
+        'payment_status',
         'paid_amount',
         'change_amount',
+        'remaining_amount',
+        'paid_at',
     ];
 
     /**
@@ -54,6 +67,7 @@ class Transaction extends Model
      */
     protected $appends = [
         'payment_method_label',
+        'payment_status_label',
         'customer_type_label',
     ];
 
@@ -68,6 +82,8 @@ class Transaction extends Model
             'total_amount' => 'decimal:2',
             'paid_amount' => 'decimal:2',
             'change_amount' => 'decimal:2',
+            'remaining_amount' => 'decimal:2',
+            'paid_at' => 'datetime',
         ];
     }
 
@@ -77,6 +93,16 @@ class Transaction extends Model
     public function getPaymentMethodLabelAttribute(): string
     {
         return self::PAYMENT_METHODS[$this->payment_method] ?? ucfirst((string) $this->payment_method);
+    }
+
+    /**
+     * Human-readable label for the payment status (Lunas / DP / Hutang).
+     */
+    public function getPaymentStatusLabelAttribute(): string
+    {
+        $status = strtolower(trim((string) ($this->payment_status ?: self::STATUS_LUNAS)));
+
+        return self::PAYMENT_STATUSES[$status] ?? 'Lunas';
     }
 
     /**
