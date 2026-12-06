@@ -244,15 +244,43 @@ class PosController extends Controller
     }
 
     /**
-     * Generate a unique invoice number for each checkout.
+     * Generate a unique sequential invoice number: INV-YYYYMMDD-00000 (00000 - 99999).
+     * Resets automatically every new year or after reaching 99999.
      */
     private function generateUniqueInvoiceNumber(): string
     {
-        do {
-            $invoice = 'INV-' . now()->format('Ymd-His') . '-' . strtoupper(Str::random(4));
-        } while (Transaction::where('invoice_number', $invoice)->exists());
+        $now = now();
+        $year = $now->format('Y');
+        $datePart = $now->format('Ymd');
 
-        return $invoice;
+        // Ambil nomor struk terbaru di tahun berjalan dengan format INV-YYYYMMDD-00000
+        $latestInvoice = Transaction::where('invoice_number', 'LIKE', "INV-{$year}%")
+            ->orderByDesc('id')
+            ->pluck('invoice_number')
+            ->first(fn (string $inv) => preg_match('/^INV-\d{8}-(\d{5})$/', $inv) === 1);
+
+        if ($latestInvoice !== null && preg_match('/^INV-\d{8}-(\d{5})$/', $latestInvoice, $matches) === 1) {
+            $lastSequence = (int) $matches[1];
+            $nextSequence = $lastSequence >= 99999 ? 0 : $lastSequence + 1;
+        } else {
+            $nextSequence = 0;
+        }
+
+        // Pastikan tetap unik jika ada transaksi bersamaan atau reset di tanggal yang sama
+        $attempts = 0;
+        do {
+            $seqStr = str_pad((string) $nextSequence, 5, '0', STR_PAD_LEFT);
+            $invoice = "INV-{$datePart}-{$seqStr}";
+
+            if (! Transaction::where('invoice_number', $invoice)->exists()) {
+                return $invoice;
+            }
+
+            $nextSequence = $nextSequence >= 99999 ? 0 : $nextSequence + 1;
+            $attempts++;
+        } while ($attempts <= 100000);
+
+        return "INV-{$datePart}-" . str_pad((string) random_int(0, 99999), 5, '0', STR_PAD_LEFT);
     }
 
     /**
