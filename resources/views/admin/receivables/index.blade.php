@@ -96,10 +96,10 @@
                             <tr class="hover:bg-amber-50/30 transition">
                                 <td class="px-5 py-3.5 whitespace-nowrap">
                                     <div class="font-mono text-xs font-bold text-stone-900">{{ $trx->invoice_number }}</div>
-                                    <div class="text-[11px] text-stone-500">{{ $trx->created_at->format('d M Y, H:i') }}</div>
+                                    <div class="text-[11px] text-stone-500">{{ $trx->created_at->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') }}</div>
                                     @if ($trx->paid_at && $trx->remaining_amount <= 0)
                                         <div class="text-[10px] font-semibold text-emerald-700 mt-0.5">
-                                            Lunas: {{ $trx->paid_at->format('d M Y, H:i') }}
+                                            Lunas: {{ $trx->paid_at->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') }}
                                         </div>
                                     @endif
                                 </td>

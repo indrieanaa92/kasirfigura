@@ -4,6 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 
 define('LARAVEL_START', microtime(true));
+date_default_timezone_set('Asia/Jakarta');
 
 // Ensure writable /tmp storage & bootstrap cache directories exist on Vercel serverless filesystem.
 $tmpStorage = '/tmp/storage';
@@ -33,6 +34,7 @@ $envOverrides = [
     'APP_KEY' => 'base64:Jv7JrWk2XUW/y4ZQfJ/aaoYH4QvH2SJzaJcFWndgyag=',
     'APP_LOCALE' => 'id',
     'APP_FALLBACK_LOCALE' => 'id',
+    'APP_TIMEZONE' => 'Asia/Jakarta',
     'LOG_CHANNEL' => 'stderr',
     'SESSION_DRIVER' => 'cookie',
     'SESSION_LIFETIME' => '720',

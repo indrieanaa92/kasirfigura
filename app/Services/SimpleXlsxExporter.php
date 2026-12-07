@@ -167,7 +167,7 @@ class SimpleXlsxExporter
                     'cells' => [
                         $index + 1,
                         (string) $trx->invoice_number,
-                        $trx->created_at->format('d/m/Y H:i'),
+                        $trx->created_at->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
                         (string) ($trx->user?->name ?? '-'),
                         (string) ($trx->customer_name ?? 'Umum'),
                         (string) $trx->customer_type_label,
@@ -177,7 +177,7 @@ class SimpleXlsxExporter
                         $this->formatRupiah($trx->total_amount),
                         $this->formatRupiah($trx->paid_amount),
                         $this->formatRupiah($trx->remaining_amount ?? 0),
-                        $trx->paid_at ? $trx->paid_at->format('d/m/Y H:i') : '-',
+                        $trx->paid_at ? $trx->paid_at->timezone('Asia/Jakarta')->format('d/m/Y H:i') : '-',
                     ],
                 ];
             }

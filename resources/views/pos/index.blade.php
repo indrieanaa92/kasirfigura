@@ -1712,13 +1712,16 @@
             formatDate(isoString) {
                 if (!isoString) return '-';
                 const d = new Date(isoString);
-                return d.toLocaleDateString('id-ID', {
-                    day: 'numeric',
+                const formatted = d.toLocaleDateString('id-ID', {
+                    timeZone: 'Asia/Jakarta',
+                    day: '2-digit',
                     month: 'short',
                     year: 'numeric',
                     hour: '2-digit',
                     minute: '2-digit',
+                    hour12: false,
                 });
+                return formatted.replace('.', ':');
             }
         };
     }

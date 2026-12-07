@@ -108,7 +108,7 @@
             <tr>
                 <td>{{ $index + 1 }}</td>
                 <td>{{ $trx->invoice_number }}</td>
-                <td>{{ $trx->created_at->format('d/m/Y H:i') }}</td>
+                <td>{{ $trx->created_at->timezone('Asia/Jakarta')->format('d/m/Y H:i') }}</td>
                 <td>{{ $trx->user?->name ?? '-' }}</td>
                 <td>{{ $trx->customer_name ?? 'Umum' }}</td>
                 <td>{{ $trx->customer_type_label }}</td>
@@ -122,7 +122,7 @@
                 <td>Rp {{ number_format($trx->total_amount, 0, ',', '.') }}</td>
                 <td>Rp {{ number_format($trx->paid_amount, 0, ',', '.') }}</td>
                 <td>Rp {{ number_format($trx->remaining_amount ?? 0, 0, ',', '.') }}</td>
-                <td>{{ $trx->paid_at ? $trx->paid_at->format('d/m/Y H:i') : '-' }}</td>
+                <td>{{ $trx->paid_at ? $trx->paid_at->timezone('Asia/Jakarta')->format('d/m/Y H:i') : '-' }}</td>
             </tr>
         @empty
             <tr>

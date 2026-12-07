@@ -235,7 +235,7 @@
                                         {{ $trx->invoice_number }}
                                     </td>
                                     <td class="px-5 py-3.5 text-xs text-stone-500 whitespace-nowrap">
-                                        {{ $trx->created_at->format('d M Y, H:i') }}
+                                        {{ $trx->created_at->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') }}
                                     </td>
                                     <td class="px-5 py-3.5 text-xs font-medium text-stone-700">
                                         {{ $trx->user?->name ?? '-' }}
