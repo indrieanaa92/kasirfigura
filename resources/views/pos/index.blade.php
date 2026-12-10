@@ -14,13 +14,13 @@
     @media print {
         @page {
             size: 80mm auto;
-            margin: 2mm;
+            margin: 0;
         }
 
         html, body {
             margin: 0 !important;
             padding: 0 !important;
-            width: 76mm !important;
+            width: 80mm !important;
             background: #ffffff !important;
         }
 
@@ -38,10 +38,10 @@
         }
 
         #printable-receipt {
-            width: 72mm !important;
-            max-width: 72mm !important;
-            margin: 0 auto !important;
-            padding: 2mm 1mm !important;
+            width: 78mm !important;
+            max-width: 78mm !important;
+            margin: 0 !important;
+            padding: 1mm !important;
             box-shadow: none !important;
             border: none !important;
             border-radius: 0 !important;
@@ -1452,7 +1452,7 @@
                 }
                 return new Uint8Array(all);
             },
-            _padLine(left, right, width = 42) {
+            _padLine(left, right, width = 48) {
                 const l = String(left ?? '');
                 const r = String(right ?? '');
                 if (l.length + 1 + r.length > width) {
@@ -1470,7 +1470,7 @@
                 this.btStatus = 'printing';
                 try {
                     const r   = this.lastReceipt;
-                    const W   = 42; // Ukuran tetap 80mm (42 karakter)
+                    const W   = 48; // Ukuran penuh kertas thermal 80mm (48 karakter)
                     const div = '-'.repeat(W);
                     const esc = this._esc;
 
@@ -1524,7 +1524,7 @@
                     add(esc.ALIGN_C);
                     add('Terima Kasih Atas Kunjungan Anda\n');
                     add('Barang yang dibeli tidak dapat dikembalikan\n');
-                    add(esc.FEED, esc.FEED, esc.FEED, esc.CUT);
+                    add(esc.FEED, esc.FEED, esc.CUT);
 
                     const all = this._bytes(...lines.map(l => Array.from(l)));
 
