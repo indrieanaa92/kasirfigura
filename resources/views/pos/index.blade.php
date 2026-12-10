@@ -13,14 +13,14 @@
 
     @media print {
         @page {
-            size: 55mm auto;
-            margin: 1mm 1.5mm;
+            size: 80mm auto;
+            margin: 2mm;
         }
 
         html, body {
             margin: 0 !important;
             padding: 0 !important;
-            width: 52mm !important;
+            width: 76mm !important;
             background: #ffffff !important;
         }
 
@@ -38,10 +38,10 @@
         }
 
         #printable-receipt {
-            width: 50mm !important;
-            max-width: 50mm !important;
-            margin: 0 !important;
-            padding: 1mm 0.5mm !important;
+            width: 72mm !important;
+            max-width: 72mm !important;
+            margin: 0 auto !important;
+            padding: 2mm 1mm !important;
             box-shadow: none !important;
             border: none !important;
             border-radius: 0 !important;
@@ -49,8 +49,8 @@
             color: #000000 !important;
             font-family: 'Arial', 'Helvetica Neue', 'Segoe UI', sans-serif !important;
             font-feature-settings: "zero" 0 !important;
-            font-size: 9.5px !important;
-            line-height: 1.3 !important;
+            font-size: 11px !important;
+            line-height: 1.35 !important;
             overflow: hidden !important;
         }
 
@@ -788,13 +788,13 @@
 
     </main>
 
-    {{-- MODAL STRUK CETAK THERMAL (50/55mm) --}}
+    {{-- MODAL STRUK CETAK THERMAL (80mm) --}}
     <div id="receipt-modal-backdrop"
          x-show="lastReceipt"
          x-cloak
          class="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-stone-950/60 backdrop-blur-xs p-4 overflow-y-auto">
         <div class="w-full max-w-md my-auto space-y-3">
-            {{-- Screen-only Top Bar (Status & Fixed 50/55mm Badge) --}}
+            {{-- Screen-only Top Bar (Status & Fixed 80mm Badge) --}}
             <div class="flex items-center justify-between rounded-2xl bg-stone-900 px-4 py-2.5 text-white shadow-lg no-print">
                 <span class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-300">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -803,19 +803,19 @@
                     Struk Siap Dicetak
                 </span>
                 <span class="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-stone-950">
-                    50/55mm
+                    80mm
                 </span>
             </div>
 
-            {{-- Clean Thermal-Ready Receipt Card (Fixed 50/55mm, Font Arial agar 0 tidak menyerupai 8) --}}
+            {{-- Clean Thermal-Ready Receipt Card (Fixed 80mm, Font Arial agar 0 tidak menyerupai 8) --}}
             <div id="printable-receipt"
-                 class="receipt-paper receipt-58 max-w-[235px] mx-auto w-full rounded-2xl bg-white p-4 text-stone-900 shadow-2xl border border-stone-200 text-[11px] leading-snug">
+                 class="receipt-paper receipt-80 max-w-[340px] mx-auto w-full rounded-2xl bg-white p-5 text-stone-900 shadow-2xl border border-stone-200 text-xs leading-relaxed">
 
                 {{-- Store Header & Address --}}
-                <div class="text-center border-b border-dashed border-stone-400 receipt-divider pb-2.5">
-                    <h3 class="text-xs font-extrabold tracking-normal uppercase text-stone-900 whitespace-nowrap">{{ config('store.name') }}</h3>
-                    <p class="mt-0.5 text-[10px] text-stone-600 leading-tight">{{ config('store.address') }}</p>
-                    <p class="mt-0.5 text-[10px] text-stone-600">Telp: {{ config('store.phone') }}</p>
+                <div class="text-center border-b border-dashed border-stone-400 receipt-divider pb-3">
+                    <h3 class="text-sm font-extrabold tracking-wide uppercase text-stone-900 whitespace-nowrap">{{ config('store.name') }}</h3>
+                    <p class="mt-1 text-[11px] text-stone-600 leading-snug">{{ config('store.address') }}</p>
+                    <p class="mt-0.5 text-[11px] text-stone-600">Telp: {{ config('store.phone') }}</p>
                 </div>
 
                 {{-- Transaction Metadata --}}
@@ -1068,7 +1068,7 @@
             cartNotice: '',
             cartNoticeTimer: null,
             lastReceipt: null,
-            receiptWidth: '58mm',
+            receiptWidth: '80mm',
 
             // Settlement Modal state (Pelunasan DP / Hutang)
             settleModalTrx: null,
@@ -1452,7 +1452,7 @@
                 }
                 return new Uint8Array(all);
             },
-            _padLine(left, right, width = 32) {
+            _padLine(left, right, width = 42) {
                 const l = String(left ?? '');
                 const r = String(right ?? '');
                 if (l.length + 1 + r.length > width) {
@@ -1470,7 +1470,7 @@
                 this.btStatus = 'printing';
                 try {
                     const r   = this.lastReceipt;
-                    const W   = 32; // Ukuran tetap 50/55mm (32 karakter)
+                    const W   = 42; // Ukuran tetap 80mm (42 karakter)
                     const div = '-'.repeat(W);
                     const esc = this._esc;
 
